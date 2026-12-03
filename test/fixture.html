@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>BayLeaf page-tools fixture</title></head>
+<body>
+  <h1>Fixture</h1>
+  <main>
+    <p>Some reading text for read_text.</p>
+    <form id="f" action="https://example.test/submit" onsubmit="event.preventDefault(); document.getElementById('out').textContent = 'submitted:' + new FormData(this).get('q')">
+      <label for="q">Search</label><input id="q" name="q">
+      <input type="password" id="pw" aria-label="Password">
+      <select id="term" aria-label="Term"><option value="f">Fall</option><option value="w">Winter</option></select>
+      <button>Submit</button>
+    </form>
+    <button id="plain" onclick="document.getElementById('out').textContent = 'clicked'">Show more</button>
+    <div style="display:none"><button>Hidden</button></div>
+    <a href="/syllabus">Syllabus <span>link</span></a>
+    <p id="out"></p>
+    <p id="submits">0</p>
+    <button id="downonly">Press down</button>
+    <x-card id="card"></x-card>
+    <script>
+      // Counts submissions, so a double submit shows up as 2.
+      document.getElementById('f').addEventListener('submit', () => { const s = document.getElementById('submits'); s.textContent = String(Number(s.textContent) + 1); });
+      // Some sites also submit on Enter themselves; together with a form submit that posted twice.
+      document.getElementById('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('f').requestSubmit(); });
+      // Like many app buttons: reacts to mousedown only, not click.
+      document.getElementById('downonly').addEventListener('mousedown', () => { document.getElementById('out').textContent = 'pressed'; });
+      // A web component with an open shadow root holding a button.
+      customElements.define('x-card', class extends HTMLElement {
+        constructor() { super(); const r = this.attachShadow({ mode: 'open' }); r.innerHTML = '<button id="inner">Shadow action</button>';
+          r.getElementById('inner').addEventListener('click', () => { document.getElementById('out').textContent = 'shadow clicked'; }); }
+      });
+    </script>
+  </main>
+  <script type="module" src="page-tools.mjs"></script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+{
+  "manifest_version": 3,
+  "name": "BayLeaf in Chrome",
+  "version": "0.1.0",
+  "description": "A local browser agent for UC Santa Cruz, powered by your BayLeaf API key.",
+  "minimum_chrome_version": "116",
+  "icons": {
+    "128": "icons/bayleaf.png"
+  },
+  "action": {
+    "default_title": "Open BayLeaf",
+    "default_icon": {
+      "128": "icons/bayleaf.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "sidePanel",
+    "storage",
+    "scripting",
+    "tabs",
+    "tabGroups",
+    "favicon",
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'self' https://api.bayleaf.dev https://canvas.ucsc.edu https://*.instructure.com"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+B"
+      },
+      "description": "Open BayLeaf"
+    }
+  },
+  "optional_permissions": [
+    "cookies"
+  ]
+}
