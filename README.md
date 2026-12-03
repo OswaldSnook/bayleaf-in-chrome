@@ -12,3 +12,19 @@ Additional features over and above the standard BayLeaf Chat:
 - **Integration of additional information** – further open tabs, documents, images and/or lengthy pasted information can be added for extra information.
 - **Visual feedback** – a live pointer and progress tracker both visually represent activities as they occur.
 - **Local storage** – chat information is stored solely on your browser, not on a server. This can be manually erased and/or you can elect not to store chats.
+
+## Install
+
+**Windows** (PowerShell):
+
+```powershell
+irm https://github.com/OswaldSnook/bayleaf-in-chrome/releases/latest/download/install.ps1 | iex
+```
+
+**macOS / Linux**:
+
+```sh
+curl -fsSL https://github.com/OswaldSnook/bayleaf-in-chrome/releases/latest/download/install.sh | sh
+```
+
+Then, once: open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the folder the installer prints. New releases install themselves once a day after that. Downloads, checksums and manual install: [Releases](https://github.com/OswaldSnook/bayleaf-in-chrome/releases/latest). Technical notes: [DETAILS.md](DETAILS.md).

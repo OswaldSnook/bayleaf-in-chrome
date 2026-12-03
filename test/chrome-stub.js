@@ -24,7 +24,7 @@
       { name: 'canvas_session', value: 'demoSession123', expirationDate: Date.now() / 1000 + 86400 },
       { name: '_csrf_token', value: 'demo%2Bcsrf' }, { name: '_ga', value: 'ignored' }] },
     declarativeNetRequest: { updateSessionRules: async (u) => { (window.__dnr ??= []).push(u); } },
-    runtime: { id: 'previewext', getURL: (p) => (p.includes('_favicon') ? new URL('../icons/bayleaf.png', location.href).href : new URL('../' + p.replace(/^\//, ''), location.href).href) },
+    runtime: { id: 'previewext', getManifest: () => ({ version: '0.2.0' }), getURL: (p) => (p.includes('_favicon') ? new URL('../icons/bayleaf.png', location.href).href : new URL('../' + p.replace(/^\//, ''), location.href).href) },
     scripting: {
       executeScript: async ({ func }) => {
         await new Promise((r) => setTimeout(r, 350));

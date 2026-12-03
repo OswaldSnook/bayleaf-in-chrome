@@ -53,6 +53,13 @@ svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; s
 .pill.on { border-color: color-mix(in srgb, var(--leaf) 35%, var(--line)); color: var(--ink); }
 .pill.on .dot { background: var(--leaf); box-shadow: 0 0 0 3px var(--leaf-soft); }
 button.pill:hover { border-color: var(--line-2); }
+.update { display: flex; align-items: center; gap: 8px; margin: 8px 12px 0; padding: 7px 10px; border-radius: var(--r-sm);
+  background: var(--leaf-soft); color: var(--ink); font-size: 12px; text-decoration: none; min-width: 0; }
+.update[hidden] { display: none; }
+.update svg { width: 14px; height: 14px; flex: none; color: var(--leaf); }
+.update span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.update .go { flex: none; color: var(--leaf); font-weight: 600; }
+.update:hover .go { text-decoration: underline; }
 .pill.quiet { background: none; border-style: dashed; cursor: default; }
 
 /* Thread */

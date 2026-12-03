@@ -190,4 +190,28 @@ assert.equal(hist.length, 4, 'repair is idempotent');
   assert.equal(H.whenLabel(Date.now()), 'Today');
   assert.equal(H.whenLabel(Date.now() - 86400000), 'Yesterday');
 }
-console.log('PASS unit: model names, history compaction, Canvas hosts/URLs/modes, session cookies, skills, same-site check, history repair, chat history');
+// Update check: version order, once a day, and only a plain tag linking back to this repo is trusted
+{
+  const U = await import('../updates.js');
+  assert.equal(U.compareVersions('0.10.0', '0.9.9'), 1);
+  assert.equal(U.compareVersions('v0.2.0', '0.2'), 0);
+  assert.equal(U.compareVersions('0.2.0', '0.2.1'), -1);
+  const store = {};
+  let calls = 0, reply = { tag_name: 'v0.3.0', html_url: `${U.RELEASES}/tag/v0.3.0`, name: 'v0.3.0' };
+  globalThis.chrome = { ...globalThis.chrome, storage: { local: {
+    get: async (k) => (k in store ? { [k]: store[k] } : {}), set: async (o) => Object.assign(store, o) } } };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, opts) => { calls++; assert.equal(opts.credentials, 'omit'); assert.ok(url.startsWith('https://api.github.com/')); return { ok: true, json: async () => reply }; };
+  const t = 1e12;
+  assert.equal((await U.newerRelease({ current: '0.2.0', now: t })).version, '0.3.0');
+  assert.equal(await U.newerRelease({ current: '0.3.0', now: t + 1000 }), null, 'same version: no banner');
+  assert.equal(calls, 1, 'cached for a day');
+  reply = { tag_name: 'v9.9.9', html_url: 'https://evil.example/x' };
+  assert.equal(await U.newerRelease({ current: '0.2.0', now: t + 2 * 86400000 }), null, 'a link off the repo is ignored');
+  reply = { tag_name: 'v1.0.0<script>', html_url: `${U.RELEASES}/tag/x` };
+  assert.equal(await U.newerRelease({ current: '0.2.0', now: t + 4 * 86400000 }), null, 'odd tags are ignored');
+  globalThis.fetch = async () => { throw new Error('offline'); };
+  assert.equal(await U.newerRelease({ current: '0.2.0', now: t + 6 * 86400000 }), null, 'offline is quiet');
+  globalThis.fetch = realFetch;
+}
+console.log('PASS unit: model names, history compaction, Canvas hosts/URLs/modes, session cookies, skills, same-site check, history repair, chat history, update check');

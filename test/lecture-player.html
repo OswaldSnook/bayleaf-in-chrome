@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Embedded lecture player</title></head>
+<body>
+  <!-- Stands in for a YuJa-style embedded player: no readable caption track, but an
+       interactive transcript panel beside the video, as YuJa shows after "Show Transcript". -->
+  <video id="v" width="320" height="180" controls></video>
+  <div class="mediaTranscriptPanel" aria-label="Transcript">
+    <p>0:00 Good morning everyone, this is week five on entropy.</p>
+    <p>0:42 Entropy measures how many microscopic arrangements match a macroscopic state.</p>
+    <p>1:30 The second law says total entropy of an isolated system never decreases.</p>
+    <p>2:15 We will see why heat flows from hot to cold, and never the other way on its own.</p>
+  </div>
+  <script type="module">
+    import { readMediaText } from '../page.js';
+    window.frameResult = await readMediaText(30000); // the parent page reads this (same origin)
+  </script>
+</body>
+</html>

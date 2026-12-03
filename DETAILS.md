@@ -4,12 +4,47 @@ A browser agent in Chrome's side panel. It reads the page, clicks, types,
 scrolls and switches tabs in the person's own Chrome, and uses the BayLeaf API
 for the model. It is experimental and not yet in the Chrome Web Store.
 
-## Install (unpacked)
+## Install
+
+**Easiest, with auto-update.** In PowerShell (Windows):
+
+```powershell
+irm https://github.com/OswaldSnook/bayleaf-in-chrome/releases/latest/download/install.ps1 | iex
+```
+
+or in a terminal (macOS, Linux):
+
+```sh
+curl -fsSL https://github.com/OswaldSnook/bayleaf-in-chrome/releases/latest/download/install.sh | sh
+```
+
+The script downloads the latest [release](https://github.com/OswaldSnook/bayleaf-in-chrome/releases/latest),
+checks its SHA-256 against the release's `SHA256SUMS.txt`, and puts the extension in
+`%LOCALAPPDATA%\BayLeafInChrome\extension` (or `~/.bayleaf-in-chrome/extension`). It then adds a
+daily task for your user only (a Windows scheduled task or a crontab line; no admin) that runs
+the same check and swaps in new releases. The open panel notices its files changed and reloads
+itself between tasks; otherwise the new version starts with Chrome. Failed updates change nothing
+and are noted in `update.log` beside the folder. Add `-NoAutoUpdate` / `--no-auto-update` to
+skip the daily task; uninstall with `-Uninstall` / `--uninstall` (see the top of each script).
+Chrome only auto-updates Web Store extensions, which is why the script does it instead.
+
+**By hand.** Download `bayleaf-in-chrome-vX.Y.Z.zip` from the
+[latest release](https://github.com/OswaldSnook/bayleaf-in-chrome/releases/latest) and unzip it
+(no auto-update; the panel still says when a new version is out).
+
+**Then, once:**
 
 1. Open `chrome://extensions` and turn on **Developer mode**.
-2. Click **Load unpacked** and choose this folder (the one with `manifest.json`).
+2. Click **Load unpacked** and choose the folder (the one with `manifest.json`).
 3. Pin BayLeaf, click its icon, open **⚙ Settings** and paste a BayLeaf API key.
    On the campus network the key can be left blank (Campus Pass).
+
+### Releasing
+
+Bump `version` in `manifest.json`, commit, then tag and push: `git tag v0.2.0 && git push origin v0.2.0`.
+The Release workflow checks the tag matches the manifest, runs the Node tests, builds the zip
+(without `test/` and `install/`) and `SHA256SUMS.txt`, and publishes them with both install
+scripts, so the `latest/download` links above always point at the newest release.
 
 ## What leaves the browser
 
@@ -20,10 +55,12 @@ for the model. It is experimental and not yet in the Chrome Web Store.
 | Canvas session cookie | Untouched in the first three modes. In **session cookie** mode it is stored in `chrome.storage.local` and sent only to `<Canvas host>/api/` by a request rule scoped to this extension; never to BayLeaf or the model. |
 | Canvas access token (optional) | `chrome.storage.local`; sent only to the Canvas host as an `Authorization` header, never to BayLeaf or the model. |
 | Chat history | With **Keep chat history** on (the default), each chat is saved in `chrome.storage.local` in this profile only: never synced, never sent anywhere. It holds your messages, the step list, answers, and the model conversation with long page readings trimmed; screenshots and images are not kept, and keys, tokens and cookies are never part of a chat. Up to 100 chats; delete one or **Clear all** in History, or turn saving off in Settings. A chat with Canvas results may hold course data, so it sits on disk like the API key does. |
+| Update check | With **Tell me when a new version is out** on (the default), the panel asks `api.github.com` at most once a day for this repository's latest release, with no cookies or identifiers, and shows a banner if it is newer. Turn it off in Settings. |
 
 The extension pages' Content Security Policy limits `connect-src` to the
 extension itself, `https://api.bayleaf.dev`, `https://canvas.ucsc.edu` and
-`https://*.instructure.com`. The panel cannot send anything anywhere else.
+`https://*.instructure.com`, plus `https://api.github.com` for the update check. The panel
+cannot send anything anywhere else.
 
 ## Connect Canvas
 
@@ -165,6 +202,24 @@ formats and good practice; with Study mode on it is put into the conversation on
 extra step, and never trimmed. It will not turn a live graded quiz or exam into answers.
 Saved chats keep their widgets.
 
+## Lecture transcripts and study packs
+
+Recorded lectures are often the richest course material and the hardest to study from.
+`read_transcript` reads the captions or transcript of every video on the page, in **every
+frame**, so players embedded in Canvas from YuJa, Kaltura, Panopto, Canvas Studio and others
+are reached. It uses, best first: the video's own caption tracks (loaded quietly, without
+turning captions on), the WebVTT files they point to, and any transcript panel on the page
+(YuJa shows one after **Show Transcript**). It needs nothing YuJa-specific and never contacts
+the video service itself; it reads what your browser already has. Text comes back with a
+timestamp about every 30 seconds. If a player exposes nothing yet, the agent asks you to turn
+on captions (CC) or open the transcript, rather than guessing what was said.
+
+Ask for **"Make a study pack from this lecture"** (or, on Canvas, "for this week's module")
+and the study skill gathers the module's pages and lecture transcripts, then writes a summary
+with lecture timestamps, a key-terms table, flashcards, a practice quiz, a diagram where the
+material has a process, and the sources it used, listing anything it could not read (PDFs and
+slides are not read yet).
+
 ## Chat history
 
 The clock button opens **Chat history**: saved chats grouped by day, newest first, with a
@@ -302,6 +357,8 @@ python -m http.server 5517 --directory .
 # open http://127.0.0.1:5517/test/widgets.html — 52 checks on the study widgets, maths and code blocks
 #   (render, interact, animate, typeset, colour, text-only data, refused TeX commands, malformed input,
 #   caps, width, streaming reuse, KaTeX loaded lazily)
+# open http://127.0.0.1:5517/test/lecture.html — the transcript reader on a captioned video (captions off)
+#   and an embedded player frame with a transcript panel; the title reads ALL PASS
 # open http://127.0.0.1:5517/test/fixture-strict.html — overlays on a page whose CSP blocks inline
 #   styles, with a modal dialog open (top layer); the title reads ALL PASS
 node test/unit.mjs        # model names, history trimming, Canvas rules, cookies, skills,

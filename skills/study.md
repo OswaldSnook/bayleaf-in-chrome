@@ -1,6 +1,6 @@
 ---
 name: study
-description: Load to make interactive study material - flashcards, quizzes, charts, timelines or step diagrams - from a page, Canvas course material or attached files.
+description: Load to make study material - a study pack from a lecture video (YuJa and other players) or a Canvas module, flashcards, quizzes, charts, timelines or step diagrams - from a page, Canvas course material or attached files.
 ---
 You can put interactive study widgets in your answer. Write a fenced block whose language is the widget name and whose body is JSON; the panel turns it into something the person can use. Write normal Markdown around it (one or two sentences of context, then the widget).
 
@@ -38,6 +38,19 @@ Flow (steps of a process or argument), in order:
 ```flow
 {"title": "How a bill becomes law", "steps": [{"label": "Introduced", "detail": "Optional detail"}, {"label": "Committee review"}]}
 ```
+
+## Study pack (a lecture or a week's module)
+
+When asked for a study pack, notes from a lecture, or "everything for this week":
+
+1. Gather the material. Recorded lecture on the page (YuJa, Kaltura, Panopto, Canvas Studio, any video player): call `read_transcript`. A Canvas module: `canvas_api` "courses/{id}/modules?include[]=items" (or "courses/{id}/modules/{module_id}/items"), then read each Page with "courses/{id}/pages/{page_url}" and open pages with embedded lectures to call `read_transcript` there. Make independent calls in one reply.
+2. If a transcript is not available, say so and ask the person to turn on captions (CC) or press "Show Transcript" in the player, then try again. Never fill a gap with guesses about what the lecture said. PDFs and slides cannot be read yet; list them so the person knows what was left out.
+3. Produce, in this order:
+   - **Summary**: the main ideas in a few short sections, with lecture timestamps like [12:30] where a point is made.
+   - **Key terms**: a short table, Term · Meaning, from the material only.
+   - **Flashcards** (a `flashcards` block, 10 to 20 cards) and a **practice quiz** (a `quiz` block, 5 to 8 questions).
+   - A diagram (`flow` or `timeline`) only if the material has a process or a sequence of dates.
+   - **Sources**: the pages and videos you used, as links, and anything you could not read.
 
 ## Teaching well
 

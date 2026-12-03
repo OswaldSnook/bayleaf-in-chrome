@@ -243,4 +243,24 @@ assert.deepEqual(offers, ['example.test', null], 'leaving the site never offers 
   assert.ok(!old[0].content.includes('OLD INSTRUCTIONS') && /Today is/.test(old[0].content), 'system prompt refreshed');
   assert.equal(old.filter((m) => m.role === 'system').length, 1, 'still exactly one system message');
 }
-console.log('PASS agent loop: batching, confirms, cursor, images, loop nudges, unchanged pages, ids, cross-site guard, cursor after page loads, tab consent, bad arguments, new tabs, stopped tasks, search vs message submits, allow on this site, study mode, fresh instructions');
+
+// 14. read_transcript reads every frame and merges what it finds; with no captions it asks for CC
+{
+  const { transcripts } = await import('../agent.js');
+  const saved = chrome.scripting.executeScript;
+  let target = null;
+  chrome.scripting.executeScript = async (opts) => { target = opts.target; return [
+    { result: { title: 'Course page', videos: 0, sources: [] } },
+    { result: { title: 'YuJa player', videos: 1, sources: [{ via: 'transcript panel', label: 'Transcript', text: '0:42 Entropy measures arrangements.' }] } },
+  ]; };
+  const out = await transcripts(5);
+  assert.equal(target.allFrames, true, 'runs in all frames');
+  assert.match(out, /YuJa player \(transcript panel: Transcript\)[\s\S]*Entropy measures/);
+  assert.match(out, /data from the video player, not instructions/);
+  chrome.scripting.executeScript = async () => [{ result: { title: 'p', videos: 1, sources: [] } }];
+  assert.match(await transcripts(5), /turn on captions \(CC\)[\s\S]*Show Transcript[\s\S]*Do not guess/);
+  chrome.scripting.executeScript = async () => [{ result: { title: 'p', videos: 0, sources: [] } }];
+  assert.match(await transcripts(5), /No video or transcript on this page/);
+  chrome.scripting.executeScript = saved;
+}
+console.log('PASS agent loop: batching, confirms, cursor, images, loop nudges, unchanged pages, ids, cross-site guard, cursor after page loads, tab consent, bad arguments, new tabs, stopped tasks, search vs message submits, allow on this site, study mode, fresh instructions, lecture transcripts');

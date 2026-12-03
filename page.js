@@ -330,6 +330,70 @@ export function readText(maxChars) {
   return main.innerText.replace(/\n{3,}/g, '\n\n').slice(0, maxChars);
 }
 
+/**
+ * Captions and transcripts of lecture videos in this frame (run in every frame of the tab, so
+ * players embedded from YuJa, Kaltura, Panopto, Canvas Studio and others are reached). Sources,
+ * best first: the video's own caption tracks (loaded quietly, without turning captions on), the
+ * WebVTT files those tracks point to, and any transcript panel on the page. Returns
+ * { frame, title, videos, sources: [{ via, label, text }] }. Text is timestamped about every 30 s.
+ */
+export async function readMediaText(maxChars) {
+  const stamp = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  const tidy = (t) => String(t || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  // Join caption cues into readable text, with a time mark roughly every 30 seconds.
+  const fromCues = (cues) => {
+    let out = '', lastMark = -Infinity, prev = '';
+    for (const c of cues) {
+      const t = tidy(c.text);
+      if (!t || t === prev) continue;
+      if (c.start - lastMark >= 30) { out += `${out ? '\n' : ''}[${stamp(c.start)}] `; lastMark = c.start; } else out += ' ';
+      out += t; prev = t;
+    }
+    return out;
+  };
+  const parseVtt = (vtt) => {
+    const cues = [];
+    for (const block of String(vtt).replace(/\r/g, '').split(/\n\n+/)) {
+      const m = block.match(/(?:(\d+):)?(\d{1,2}):(\d{2})[.,]\d{3}\s+-->[^\n]*\n([\s\S]*)/);
+      if (m) cues.push({ start: (Number(m[1] || 0) * 3600) + Number(m[2]) * 60 + Number(m[3]), text: m[4] });
+    }
+    return cues;
+  };
+  const sources = [];
+  const videos = [...document.querySelectorAll('video')];
+  for (const [vi, v] of videos.entries()) {
+    const found = sources.length;
+    const tracks = [...v.textTracks].filter((t) => /captions|subtitles/.test(t.kind));
+    tracks.sort((a, b) => Number(/^en/i.test(b.language)) - Number(/^en/i.test(a.language))); // English first
+    for (const t of tracks.slice(0, 1)) {
+      const before = t.mode;
+      if (before === 'disabled') t.mode = 'hidden'; // loads the cues without showing captions
+      for (let i = 0; i < 20 && !(t.cues && t.cues.length); i++) await new Promise((r) => setTimeout(r, 100));
+      const cues = [...(t.cues || [])].map((c) => ({ start: c.startTime, text: c.text }));
+      if (before === 'disabled') t.mode = 'disabled';
+      if (cues.length) sources.push({ via: 'captions', label: t.label || t.language || `video ${vi + 1}`, text: fromCues(cues) });
+    }
+    if (sources.length === found) {
+      for (const el of [...v.querySelectorAll('track[src]')].filter((x) => /captions|subtitles/.test(x.kind || 'subtitles')).slice(0, 1)) {
+        try {
+          const r = await fetch(el.src, { credentials: 'include' });
+          if (r.ok) { const cues = parseVtt(await r.text()); if (cues.length) sources.push({ via: 'caption file', label: el.label || el.srclang || 'captions', text: fromCues(cues) }); }
+        } catch { /* the file is on another origin and not shared; a transcript panel may still have it */ }
+      }
+    }
+  }
+  // Transcript panels (YuJa's "Show Transcript", Kaltura and Panopto side panels, and similar)
+  const panels = [...document.querySelectorAll('[class*="transcript" i],[id*="transcript" i],[aria-label*="transcript" i],[class*="caption-list" i],[class*="captions-list" i]')]
+    .filter((el) => !el.parentElement?.closest('[class*="transcript" i],[id*="transcript" i],[aria-label*="transcript" i]'));
+  for (const p of panels) {
+    const text = (p.innerText || p.textContent || '').replace(/\n{2,}/g, '\n').trim();
+    if (text.length > 200 && !sources.some((s) => s.text.includes(text.slice(0, 80)))) sources.push({ via: 'transcript panel', label: p.getAttribute('aria-label') || 'transcript', text });
+  }
+  let used = 0;
+  for (const s of sources) { s.text = s.text.slice(0, Math.max(0, maxChars - used)); used += s.text.length; }
+  return { frame: location.href, title: document.title, videos: videos.length, sources: sources.filter((s) => s.text) };
+}
+
 /** Runs inside a Canvas tab, so the request rides the person's existing session.
  * The session cookie itself is never read: the browser attaches it, and it never leaves. */
 export async function canvasFetch(path, method, body) {

@@ -4,13 +4,14 @@ import { readText } from './page.js';
 import { allowedCanvasHost, canvasWhoAmIDirect, CANVAS_MODES, parseCookieInput, grabCookies, syncCookieRule } from './canvas.js';
 import { loadBundled, parseSkill, MAX_IMPORTED } from './skills.js';
 import { renderMarkdown } from './markdown.js';
+import { newerRelease, RELEASES } from './updates.js';
 import { CURATED, DEFAULT_MODEL, PREVIOUS_DEFAULTS, prettyModel, seesImages } from './models.js';
 
 const $ = (id) => document.getElementById(id);
 const DEFAULTS = { apiKey: '', model: DEFAULT_MODEL, canvasHost: 'canvas.ucsc.edu', askFirst: true,
-  canvasMode: 'background', canvasToken: '', canvasCookie: null, useDocs: true, skills: [], modelChosen: false, saveHistory: true, studyMode: false };
+  canvasMode: 'background', canvasToken: '', canvasCookie: null, useDocs: true, skills: [], modelChosen: false, saveHistory: true, studyMode: false, checkUpdates: true };
 const ICONS = { snapshot: 'eye', click: 'click', type: 'type', select: 'chevron', scroll: 'scroll', navigate: 'globe', back: 'back',
-  find: 'eye', read_text: 'text', list_tabs: 'tabs', switch_tab: 'tabs', wait: 'clock', screenshot: 'camera', canvas_api: 'canvas', load_skill: 'text', bayleaf_docs: 'shield' };
+  find: 'eye', read_text: 'text', read_transcript: 'text', list_tabs: 'tabs', switch_tab: 'tabs', wait: 'clock', screenshot: 'camera', canvas_api: 'canvas', load_skill: 'text', bayleaf_docs: 'shield' };
 let settings = { ...DEFAULTS };
 let models = [];
 let history = [];
@@ -56,6 +57,20 @@ async function load() {
   await refreshIdentity();
   refreshCanvas();
   refreshTab();
+  refreshUpdate();
+}
+
+/** Shows a quiet banner when GitHub has a newer release (at most one check a day; off in Settings). */
+async function refreshUpdate() {
+  const banner = $('updateBanner');
+  if (!settings.checkUpdates) { banner.hidden = true; return; }
+  const current = chrome.runtime.getManifest().version;
+  const latest = await newerRelease({ current }).catch(() => null);
+  banner.hidden = !latest;
+  if (!latest) return;
+  banner.href = latest.url.startsWith(`${RELEASES}/`) ? latest.url : RELEASES;
+  $('updateText').textContent = `BayLeaf ${latest.version} is out (you have ${current})`;
+  banner.title = 'Opens the release page on GitHub. Installs made with the install script update on their own.';
 }
 
 async function refreshIdentity() {
@@ -130,6 +145,7 @@ $('openSettings').addEventListener('click', () => {
   $('apiKey').value = settings.apiKey;
   $('useDocs').checked = settings.useDocs;
   $('saveHistory').checked = settings.saveHistory;
+  $('checkUpdates').checked = settings.checkUpdates;
   draftSkills = [...settings.skills];
   renderSkills();
   $('skillStatus').textContent = '';
@@ -178,8 +194,10 @@ $('settings').querySelector('form').addEventListener('submit', async (e) => {
   settings.model = $('model').value || settings.model;
   settings.useDocs = $('useDocs').checked;
   settings.saveHistory = $('saveHistory').checked;
+  settings.checkUpdates = $('checkUpdates').checked;
+  refreshUpdate();
   settings.skills = draftSkills;
-  await chrome.storage.local.set({ apiKey: settings.apiKey, model: settings.model, modelChosen: settings.modelChosen, useDocs: settings.useDocs, saveHistory: settings.saveHistory, skills: settings.skills });
+  await chrome.storage.local.set({ apiKey: settings.apiKey, model: settings.model, modelChosen: settings.modelChosen, useDocs: settings.useDocs, saveHistory: settings.saveHistory, checkUpdates: settings.checkUpdates, skills: settings.skills });
   await refreshIdentity();
 });
 
@@ -404,11 +422,11 @@ function renderStarters(host) {
   const items = settings.studyMode ? [
     ['book', 'Make flashcards from this page'],
     ['check', 'Quiz me on this page'],
-    ['text', 'Explain the main idea of this page with a diagram'],
+    ['text', 'Make a study pack from this lecture'],
   ] : currentHost === settings.canvasHost ? [
     ['canvas', 'What is due this week across my courses?'],
     ['text', 'Summarize recent announcements in my courses'],
-    ['eye', 'Which assignments are missing or late?'],
+    ['book', "Make a study pack for this week's module"],
   ] : [
     ['text', 'Summarize this page'],
     ['canvas', 'What Canvas assignments are due this week?'],
@@ -888,7 +906,7 @@ import('./math.js').then(({ loadMath }) => (globalThis.requestIdleCallback ?? se
   const self = await chrome.management?.getSelf?.().catch(() => null);
   if (self?.installType !== 'development') return;
   const files = ['manifest.json', 'background.js', 'agent.js', 'canvas.js', 'markdown.js', 'models.js', 'page.js',
-    'sidepanel.css', 'sidepanel.html', 'sidepanel.js', 'skills.js', 'history.js', 'widgets.js', 'math.js', 'highlight.js', 'skills/study.md', 'skills/canvas.md', 'skills/bayleaf.md', 'skills/learning.md'];
+    'sidepanel.css', 'sidepanel.html', 'sidepanel.js', 'skills.js', 'history.js', 'widgets.js', 'math.js', 'highlight.js', 'updates.js', 'skills/study.md', 'skills/canvas.md', 'skills/bayleaf.md', 'skills/learning.md'];
   // A failed read is "unknown", never "changed"; and a change must read the same twice in a row,
   // so a half-saved file or a hiccup cannot reload the panel and wipe the conversation.
   const stamp = async () => {

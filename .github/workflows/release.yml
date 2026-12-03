@@ -1,0 +1,68 @@
+# Publishes a release when a version tag (v0.2.0, ...) is pushed: checks the tag matches
+# manifest.json, runs the Node tests, builds the extension zip with its SHA-256, and attaches
+# the install scripts so the "latest/download" install links always point at this release.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check the tag matches manifest.json
+        run: |
+          version=$(node -p "require('./manifest.json').version")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match manifest.json version $version" >&2
+            exit 1
+          fi
+
+      - name: Test
+        run: |
+          node test/unit.mjs
+          node test/agent-loop.mjs
+
+      - name: Build
+        run: |
+          mkdir dist
+          zip -r -X -q "dist/bayleaf-in-chrome-$GITHUB_REF_NAME.zip" . \
+            -x '.git/*' '.github/*' '.gitattributes' 'test/*' 'install/*' 'dist/*'
+          cp install/install.ps1 install/install.sh dist/
+          (cd dist && sha256sum "bayleaf-in-chrome-$GITHUB_REF_NAME.zip" install.ps1 install.sh > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repo="$GITHUB_REPOSITORY"
+          cat > notes.md <<NOTES
+          ## Install
+
+          **Windows** (PowerShell):
+          \`\`\`powershell
+          irm https://github.com/$repo/releases/latest/download/install.ps1 | iex
+          \`\`\`
+
+          **macOS / Linux**:
+          \`\`\`sh
+          curl -fsSL https://github.com/$repo/releases/latest/download/install.sh | sh
+          \`\`\`
+
+          Then, once: open \`chrome://extensions\`, turn on **Developer mode**, click **Load unpacked** and choose the folder the installer prints. After that, new releases install themselves once a day.
+
+          Prefer to do it by hand? Download \`bayleaf-in-chrome-$GITHUB_REF_NAME.zip\`, unzip it, and load that folder the same way (no auto-update).
+
+          NOTES
+          gh release create "$GITHUB_REF_NAME" dist/* --title "BayLeaf in Chrome ${GITHUB_REF_NAME#v}" --notes-file notes.md --generate-notes
