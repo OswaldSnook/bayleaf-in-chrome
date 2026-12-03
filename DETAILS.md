@@ -79,6 +79,16 @@ values with spaces, separators or line breaks are refused, so a paste cannot
 inject extra headers. The rule is removed when another mode is chosen, and
 session rules vanish when the browser quits (the panel reinstalls it on open).
 
+**When the session ends.** A saved cookie stops working when that Canvas session signs out,
+times out or passes its expiry date. BayLeaf then shows a desktop notification ("Canvas session
+cookie expired") once per saved cookie, and a banner in the panel that opens Connect Canvas to
+grab a fresh one. The background worker checks when Chrome starts, at the cookie's own expiry
+time when it has one, and every 3 hours; any Canvas call rejected during a task counts too. Only
+a clear refusal from Canvas (HTTP 401/403) or a passed expiry date counts, never being offline.
+The periodic check is one `users/self` request, which may count as activity for Canvas's idle
+timeout. The notification names the Canvas address only, never the cookie. This adds the
+`alarms` and `notifications` permissions.
+
 In every mode the Canvas address must be `canvas.ucsc.edu` or
 `*.instructure.com`, paths must stay under `/api/`, and pagination links that
 point at another host are dropped.

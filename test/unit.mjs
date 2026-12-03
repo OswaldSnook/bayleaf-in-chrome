@@ -214,4 +214,51 @@ assert.equal(hist.length, 4, 'repair is idempotent');
   assert.equal(await U.newerRelease({ current: '0.2.0', now: t + 6 * 86400000 }), null, 'offline is quiet');
   globalThis.fetch = realFetch;
 }
-console.log('PASS unit: model names, history compaction, Canvas hosts/URLs/modes, session cookies, skills, same-site check, history repair, chat history, update check');
+// Expired session cookie: noticed from a 401 or a passed expiry date, notified once per cookie,
+// never from being offline; a fresh cookie starts over
+{
+  const W = await import('../cookiewatch.js');
+  const store = {}, notes = [], alarms = new Map();
+  let canvas = 200;
+  globalThis.chrome = { ...globalThis.chrome, runtime: { id: 'extid', getURL: (p) => `chrome-extension://extid/${p}` },
+    declarativeNetRequest: { updateSessionRules: async () => {} },
+    storage: { local: { get: async (k) => Object.fromEntries([k].flat().filter((x) => x in store).map((x) => [x, store[x]])), set: async (o) => Object.assign(store, o) } },
+    notifications: { create: async (id, o) => notes.push([id, o]) },
+    alarms: { clear: async (n) => alarms.delete(n), create: async (n, o) => alarms.set(n, o) } };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (canvas === 'offline') throw new TypeError('Failed to fetch');
+    assert.ok(String(url).startsWith('https://canvas.ucsc.edu/api/v1/users/self'));
+    return new Response(canvas === 200 ? '{"name":"Sammy Slug"}' : '{"errors":[]}', { status: canvas, headers: { 'Content-Type': 'application/json' } });
+  };
+  assert.equal(await W.checkCookie(), 'off', 'not cookie mode: nothing to watch');
+  Object.assign(store, { canvasMode: 'cookie', canvasHost: 'canvas.ucsc.edu', canvasCookie: { header: 'canvas_session=a', names: ['canvas_session'], savedAt: 1, expires: null } });
+  assert.equal(await W.checkCookie(), 'ok');
+  canvas = 'offline';
+  assert.equal(await W.checkCookie(), 'unknown', 'offline is not expiry');
+  assert.equal(notes.length, 0);
+  await W.scheduleCookieChecks();
+  assert.ok(alarms.has(W.CHECK_ALARM) && !alarms.has(W.EXPIRY_ALARM), 'periodic check only, no known expiry');
+  canvas = 401;
+  assert.equal(await W.checkCookie(), 'expired');
+  assert.equal(await W.checkCookie(), 'expired');
+  await W.markCookieExpired(store); // the agent hitting a 401 too
+  assert.equal(notes.length, 1, 'one notification per cookie');
+  assert.equal(notes[0][0], W.NOTE_ID);
+  assert.match(notes[0][1].message, /canvas\.ucsc\.edu/);
+  assert.ok(!JSON.stringify(notes).includes('canvas_session=a'), 'the cookie never appears in the notification');
+  await W.scheduleCookieChecks();
+  assert.equal(alarms.size, 0, 'no more checks until a fresh cookie');
+  // A fresh cookie with an expiry date: alarm at that time, and expiry noticed without asking Canvas
+  canvas = 200;
+  const t = 1e12;
+  store.canvasCookie = { header: 'canvas_session=b', names: ['canvas_session'], savedAt: 2, expires: t / 1000 + 3600 };
+  assert.ok(!W.isMarkedExpired(store), 'a new cookie is not expired');
+  await W.scheduleCookieChecks(t);
+  assert.equal(alarms.get(W.EXPIRY_ALARM).when, t + 3600000 + 5000);
+  assert.equal(await W.checkCookie(t), 'ok');
+  assert.equal(await W.checkCookie(t + 3600001), 'expired', 'past its expiry date');
+  assert.equal(notes.length, 2);
+  globalThis.fetch = realFetch;
+}
+console.log('PASS unit: model names, history compaction, Canvas hosts/URLs/modes, session cookies, skills, same-site check, history repair, chat history, update check, cookie expiry');

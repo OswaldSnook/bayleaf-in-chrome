@@ -4,7 +4,7 @@
   const store = { apiKey: '', model: 'openrouter:moonshotai/kimi-k3.1-pro' };
   const noop = () => {};
   window.chrome = {
-    storage: { local: { get: async () => structuredClone({ ...store }), set: async (v) => { Object.assign(store, structuredClone(v)); }, remove: async (k) => { for (const x of [].concat(k)) delete store[x]; } } },
+    storage: { onChanged: { addListener() {} }, local: { get: async () => structuredClone({ ...store }), set: async (v) => { Object.assign(store, structuredClone(v)); }, remove: async (k) => { for (const x of [].concat(k)) delete store[x]; } } },
     tabs: {
       query: async (q = {}) => {
         const all = [{ id: 1, windowId: 1, active: true, url: 'https://canvas.ucsc.edu/', title: 'Dashboard' },

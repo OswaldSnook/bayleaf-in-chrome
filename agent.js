@@ -4,6 +4,7 @@
 import { snapshotPage, describeRef, clickRef, typeRef, selectRef, scrollPage, readText, canvasFetch, canvasWhoAmI,
   showWorking, hideWorking, revealRef, pointAt, veilAgent, findOnPage, readMediaText } from './page.js';
 import { canvasDirect } from './canvas.js';
+import { markCookieExpired } from './cookiewatch.js';
 import { LLMS_URL, llmsSections, llmsLookup } from './skills.js';
 
 export const API = 'https://api.bayleaf.dev';
@@ -310,6 +311,7 @@ export async function runTask({ settings, history, prompt, tabId, ui, skills = [
         }
         if (!r) return 'Could not reach Canvas. Ask the person to open Connect Canvas and sign in.';
         if (r.status === 401) {
+          if (settings.canvasMode === 'cookie') markCookieExpired(settings).catch(() => {}); // notify once
           return settings.canvasMode === 'token'
             ? 'Canvas rejected the access token (expired or revoked). Ask the person to add a new one in Connect Canvas.'
             : settings.canvasMode === 'cookie'

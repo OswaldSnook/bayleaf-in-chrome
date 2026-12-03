@@ -5,6 +5,7 @@ import { allowedCanvasHost, canvasWhoAmIDirect, CANVAS_MODES, parseCookieInput, 
 import { loadBundled, parseSkill, MAX_IMPORTED } from './skills.js';
 import { renderMarkdown } from './markdown.js';
 import { newerRelease, RELEASES } from './updates.js';
+import { isMarkedExpired, markCookieExpired } from './cookiewatch.js';
 import { CURATED, DEFAULT_MODEL, PREVIOUS_DEFAULTS, prettyModel, seesImages } from './models.js';
 
 const $ = (id) => document.getElementById(id);
@@ -265,12 +266,23 @@ async function canvasCheck(s) {
 }
 async function refreshCanvas() {
   const s = await canvasCheck(settings);
+  // In cookie mode a clear "no" from Canvas means the saved session ended: say so once.
+  if (settings.canvasMode === 'cookie' && (s?.status === 401 || s?.status === 403)) await markCookieExpired(settings);
+  refreshCookieBanner();
   $('canvasChip').classList.toggle('on', Boolean(s?.signedIn));
   $('canvasText').textContent = s?.signedIn ? `Canvas · ${String(s.name).split(' ')[0]}` : 'Connect Canvas';
   $('canvasChip').title = s?.signedIn
     ? `Connected to ${settings.canvasHost} via ${{ token: 'your access token', tab: 'a Canvas tab', cookie: 'your saved session cookie' }[s.via] ?? 'your Canvas sign-in'}. Click to change.`
     : 'Connect Canvas';
 }
+
+/** The banner (and the desktop notification from the background) when the saved cookie has expired. */
+async function refreshCookieBanner() {
+  const { cookieExpired } = await chrome.storage.local.get('cookieExpired');
+  $('cookieBanner').hidden = !isMarkedExpired({ ...settings, cookieExpired });
+}
+$('cookieBanner').addEventListener('click', () => $('canvasChip').click());
+chrome.storage.onChanged.addListener((c, area) => { if (area === 'local' && c.cookieExpired) refreshCookieBanner(); });
 
 // Connect Canvas dialog
 let canvasDraft = {};
@@ -907,7 +919,7 @@ import('./math.js').then(({ loadMath }) => (globalThis.requestIdleCallback ?? se
   const self = await chrome.management?.getSelf?.().catch(() => null);
   if (self?.installType !== 'development') return;
   const files = ['manifest.json', 'background.js', 'agent.js', 'canvas.js', 'markdown.js', 'models.js', 'page.js',
-    'sidepanel.css', 'sidepanel.html', 'sidepanel.js', 'skills.js', 'history.js', 'widgets.js', 'math.js', 'highlight.js', 'updates.js', 'skills/study.md', 'skills/canvas.md', 'skills/bayleaf.md', 'skills/learning.md'];
+    'sidepanel.css', 'sidepanel.html', 'sidepanel.js', 'skills.js', 'history.js', 'widgets.js', 'math.js', 'highlight.js', 'updates.js', 'cookiewatch.js', 'skills/study.md', 'skills/canvas.md', 'skills/bayleaf.md', 'skills/learning.md'];
   // A failed read is "unknown", never "changed"; and a change must read the same twice in a row,
   // so a half-saved file or a hiccup cannot reload the panel and wipe the conversation.
   const stamp = async () => {
