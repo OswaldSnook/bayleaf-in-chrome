@@ -45,6 +45,7 @@ export async function checkCookie(now = Date.now()) {
 
 /** Alarms to match the settings: a periodic check, plus one at the cookie's expiry if it has one. */
 export async function scheduleCookieChecks(now = Date.now()) {
+  if (!chrome.alarms) return; // not granted yet (see background.js)
   const s = await chrome.storage.local.get(KEYS);
   await chrome.alarms.clear(CHECK_ALARM);
   await chrome.alarms.clear(EXPIRY_ALARM);
