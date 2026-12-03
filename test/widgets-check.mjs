@@ -131,6 +131,13 @@ check('no stray "null" text', !/null/.test(out.textContent.replace(/{[^}]*}/g, '
 check('no inline handlers anywhere', ![...out.querySelectorAll('*')].some((el) => [...el.attributes].some((a) => /^on/i.test(a.name))));
 check('nothing wider than the panel', document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1, `${document.documentElement.scrollWidth}`);
 
+{ // quotes and italics (a transcript quote came out as raw "> ..." and *hope*)
+  const q = add('At **[9:28]**, she says:\n\n> "...assuming just hoping that\n> something can be *recycled*."\n\nYou *hope* it is; snake_case_name and 2 * 3 * 4 stay as they are.');
+  const bq = q.querySelector('blockquote');
+  check('> lines become one blockquote', bq && /assuming just hoping that something/.test(bq.textContent) && !bq.textContent.includes('>'), q.innerHTML.slice(0, 200));
+  check('*italic* inside and outside quotes', bq?.querySelector('em')?.textContent === 'recycled' && [...q.querySelectorAll('p > em')].some((e) => e.textContent === 'hope'));
+  check('snake_case and arithmetic stars are left alone', /snake_case_name and 2 \* 3 \* 4/.test(q.textContent) && q.querySelectorAll('em').length === 2, q.innerHTML);
+}
 document.title = results.every((r) => r.startsWith('PASS')) ? 'ALL PASS' : 'FAILURES';
 const pre = document.createElement('pre');
 pre.id = 'results';

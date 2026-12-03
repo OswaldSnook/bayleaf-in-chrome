@@ -502,10 +502,19 @@ export async function canvasStatus(host) {
 export async function chat(settings, messages, tools, signal, onText = () => {}) {
   const headers = { 'Content-Type': 'application/json' };
   if (settings.apiKey) headers.Authorization = `Bearer ${settings.apiKey}`;
-  const r = await fetch(`${API}/v1/chat/completions`, {
-    method: 'POST', headers, signal,
-    body: JSON.stringify({ model: settings.model, messages, tools, tool_choice: 'auto', stream: true, temperature: 0.2 }),
-  });
+  const body = JSON.stringify({ model: settings.model, messages, tools, tool_choice: 'auto', stream: true, temperature: 0.2 });
+  let r;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      r = await fetch(`${API}/v1/chat/completions`, { method: 'POST', headers, signal, body });
+      break;
+    } catch (e) {
+      if (e.name === 'AbortError') throw e;
+      // Nothing was sent or streamed yet, so one quiet retry is safe (Wi-Fi hiccups, sleep, VPN).
+      if (attempt === 0) { await new Promise((ok) => setTimeout(ok, 1500)); if (!signal?.aborted) continue; }
+      throw new Error('Could not reach the BayLeaf API. Check your internet connection, then send again.');
+    }
+  }
   if (!r.ok || !r.body) {
     const j = await r.json().catch(() => ({}));
     throw new Error(j.error?.message || `BayLeaf API answered ${r.status}.`);

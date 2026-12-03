@@ -1,5 +1,5 @@
 // A small, safe Markdown subset for model answers: paragraphs, headings, lists, tables,
-// fenced code blocks, maths (\( \), \[ \], $ $, $$ $$ via KaTeX), **bold**, `code` and http(s)
+// fenced code blocks, maths (\( \), \[ \], $ $, $$ $$ via KaTeX), > quotes, **bold**, *italic*, `code` and http(s)
 // links. Builds DOM nodes; never uses innerHTML.
 import { WIDGETS, renderWidget, widgetPlaceholder } from './widgets.js';
 import { mathNode, MATH_RE, displayOpen } from './math.js';
@@ -84,6 +84,15 @@ function render(text) {
       frag.lastChild.className = 'table';
       continue;
     }
+    // > quoted lines (a transcript quote, a cited passage) become one blockquote
+    if (/^\s*>/.test(line)) {
+      flushPara(); flushList();
+      const quoted = [];
+      for (; n < lines.length && /^\s*>/.test(lines[n]); n++) quoted.push(lines[n].replace(/^\s*>\s?/, ''));
+      n--;
+      frag.append(el('blockquote', [render(quoted.join('\n'))]));
+      continue;
+    }
     const bullet = line.match(/^\s*[-*•]\s+(.*)$/), numbered = line.match(/^\s*\d+[.)]\s+(.*)$/), heading = line.match(/^#{1,4}\s+(.*)$/);
     if (!line.trim()) { flushPara(); flushList(); continue; }
     if (heading) { flushPara(); flushList(); frag.append(el('h3', inline(heading[1]))); continue; }
@@ -143,12 +152,15 @@ function inline(text) {
 
 function inlineMarkdown(text) {
   const out = [];
-  const re = /\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])/g;
+  // *italic* needs a non-space inside both stars (so "2 * 3 * 4" stays maths-ish text); _italic_ needs
+  // word edges (so snake_case_names are left alone).
+  const re = /\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])|\*(?!\s)([^*\n]+?)(?<!\s)\*|(?<![\w\\])_(?!\s)([^_\n]+?)(?<!\s)_(?!\w)/g;
   let last = 0, m;
   while ((m = re.exec(text))) {
     if (m.index > last) out.push(text.slice(last, m.index));
     if (m[1]) out.push(el('strong', [m[1]]));
     else if (m[2]) out.push(el('code', [m[2]]));
+    else if (m[6] || m[7]) out.push(el('em', inlineMarkdown(m[6] || m[7])));
     else out.push(link(m[3] ?? m[5], m[4] ?? m[5]));
     last = re.lastIndex;
   }

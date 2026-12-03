@@ -632,6 +632,7 @@ $('composer').addEventListener('submit', async (e) => {
     chat.log.push({ kind: 'answer', text: answer, prompt });
     announce(`Done. ${answer.slice(0, 400)}`);
     $('log').querySelectorAll('.retry').forEach((b) => b.remove()); // only the latest answer offers Retry
+    cancelAnimationFrame(frame); frame = 0; pendingText = null; // a queued frame must not draw a second copy
     if (draft) draft.replaceWith(answerBlock(answer, prompt, nodes)); else append(answerBlock(answer, prompt, nodes));
     draft = null;
   } catch (err) {
